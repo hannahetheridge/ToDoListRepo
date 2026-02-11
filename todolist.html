@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Simple To‑Do</title>
+<style>
+  :root{
+    --bg:#0e1116; --panel:#161b22; --muted:#9aa4b2; --text:#e6edf3; --ok:#7ee787;
+    --warn:#ffdf6b; --danger:#ff7b72; --accent:#3ea6ff; --border:#273041; --shadow:0 10px 30px rgba(0,0,0,.25);
+    --chip:#0b0f15; --radius:14px;
+  }
+  *{box-sizing:border-box} html,body{height:100%}
+  body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;
+    background:
+      radial-gradient(1100px 700px at 90% -10%, rgba(62,166,255,.07), transparent 40%),
+      radial-gradient(900px 600px at -10% 40%, rgba(126,231,135,.06), transparent 40%),
+      var(--bg);
+    color:var(--text);
+  }
+  .container{max-width:980px;margin:0 auto;padding:20px 18px 40px}
+  header{display:grid;gap:6px;margin:10px 0 14px}
+  h1{margin:0;font-size:clamp(22px,4vw,32px)}
+  .subtle{color:var(--muted);font-size:14px}
+  .panel{background:linear-gradient(180deg, rgba(62,166,255,.06), transparent 40%), var(--panel);
+    border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); padding:14px}
+  .row{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px}
+  .row2{display:grid;grid-template-columns:1fr 140px 140px auto;gap:8px;margin-top:8px}
+  input[type="text"], input[type="date"], textarea, select {
+    width:100%; background:#0b0f15; color:var(--text); border:1px solid var(--border);
+    border-radius:10px; padding:10px 12px; outline:none;
+  }
+  textarea{resize:vertical; min-height:60px}
+  .btn{background:linear-gradient(180deg, rgba(62,166,255,.15), rgba(62,166,255,.1));
+    border:1px solid var(--border); color:var(--text); padding:10px 14px; border-radius:10px; cursor:pointer; font-weight:600}
+  .btn:hover{transform:translateY(-1px); box-shadow:0 8px 20px rgba(62,166,255,.15)}
+  .btn:disabled{opacity:.6; cursor:not-allowed; transform:none; box-shadow:none}
+  .toolbar{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:14px 0}
+  .chip{display:flex; align-items:center; gap:8px; border:1px solid var(--border); background:#0b0f15;
+    color:var(--text); padding:8px 10px; border-radius:999px; font-size:13px}
+  .chip input, .chip select{all:unset; color:var(--text); font-size:13px}
+  .list{display:grid; gap:10px; margin-top:8px}
+  .card{display:grid; grid-template-columns:auto 1fr auto; gap:10px; align-items:flex-start;
+    padding:12px; background:#0b0f15; border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow)}
+  .drag-handle{cursor:grab; user-select:none; color:var(--muted)}
+  .title{font-weight:700; font-size:16px; line-height:1.2; margin:0 0 6px}
+  .meta{color:var(--muted); font-size:12px}
+  .notes{color:#c9d1d9; font-size:13px; white-space:pre-wrap; margin-top:6px}
+  .tags{display:flex; gap:6px; flex-wrap:wrap; margin-top:8px}
+  .tag{font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid var(--border); color:var(--muted)}
+  .prio-low{color:#9aa4b2}
+  .prio-med{color:#ffdf6b}
+  .prio-high{color:#ff7b72}
+  .done .title{text-decoration:line-through; color:#8b949e}
+  .actions{display:flex; gap:6px}
+  .small{padding:6px 8px; border-radius:8px; font-size:12px}
+  .ok{color:var(--ok)}
+  .danger{color:var(--danger)}
+  .empty{color:var(--muted); text-align:center; padding:24px}
+  .counter{color:var(--muted); font-size:13px}
+  @media (max-width:760px){
+    .row{grid-template-columns:1fr 1fr; }
+    .row2{grid-template-columns:1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>✅ Simple To‑Do</h1>
+      <p class="subtle">Offline task manager with localStorage. Add tasks, set priority & due dates, drag to reorder.</p>
+    </header>
+
+    <!-- Add form -->
+    <section class="panel" aria-label="Add task">
+      <div class="row">
+        <input id="tTitle" type="text" placeholder="Task title (e.g., Draft sprint demo slides)" />
+        <select id="tPriority" title="Priority">
+          <option value="low">Low</option>
+          <option value="med" selected>Medium</option>
+          <option value="high">High</option>
+        </select>
+        <input id="tDue" type="date" />
+        <button id="addBtn" class="btn" type="button">Add Task</button>
+      </div>
+      <div class="row2">
+        <textarea id="tNotes" placeholder="Notes (optional)"></textarea>
+        <button id="clearForm" class="btn" type="button">Clear</button>
+        <button id="seedDemo" class="btn" type="button" title="Add sample tasks">Add Demo</button>
+        <button id="exportBtn" class="btn" type="button" title="Export tasks to file">Export</button>
+      </div>
+    </section>
+
+    <!-- Filters -->
+    <div class="toolbar">
+      <label class="chip" title="Search">
+        🔎 <input id="q" placeholder="Search title or notes…" />
+      </label>
+      <label class="chip" title="Filter by status">
+        Status
+        <select id="fStatus">
+          <option value="all" selected>All</option>
+          <option value="open">Open</option>
+          <option value="done">Done</option>
+        </select>
+      </label>
+      <label class="chip" title="Filter by priority">
+        Priority
+        <select id="fPrio">
+          <option value="all" selected>All</option>
+          <option value="high">High</option>
+          <option value="med">Medium</option>
+          <option value="low">Low</option>
+        </select>
+      </label>
+      <div class="counter" id="counter"></div>
+    </div>
+
+    <!-- List -->
+    <section id="list" class="list" aria-live="polite"></section>
+
+    <div class="toolbar">
+      <button id="clearDone" class="btn small" type="button">Clear Completed</button>
+      <button id="resetAll" class="btn small danger" type="button">Reset All</button>
+    </div>
+
+    <footer class="subtle" style="margin-top:24px">Everything stays in your browser (localStorage). No internet required.</footer>
+  </div>
+
+<script>
+(() => {
+  const $ = sel => document.querySelector(sel);
+  const listEl = $('#list');
+  const counterEl = $('#counter');
+
+  const state = {
+    tasks: [],        // [{id, title, notes, prio, due, done, order}]
+    filter: { q:'', status:'all', prio:'all' }
+  };
+
+  // ---- Storage ----
+  const KEY = 'todo_tasks_v1';
+  const load = () => {
+    try {
+      const raw = localStorage.getItem(KEY);
+      state.tasks = raw ? JSON.parse(raw) : [];
+    } catch { state.tasks = []; }
+  };
+  const save = () => localStorage.setItem(KEY, JSON.stringify(state.tasks));
+
+  // ---- Helpers ----
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  const fmtDate = s => s ? new Date(s).toLocaleDateString() : '';
+  const todayISO = () => new Date().toISOString().slice(0,10);
+
+  function filtered() {
+    const { q, status, prio } = state.filter;
+    return state.tasks
+      .filter(t => {
+        if (status !== 'all' && (status === 'done') !== !!t.done) return false;
+        if (prio !== 'all' && t.prio !== prio) return false;
+        if (q) {
+          const qq = q.toLowerCase();
+          if (!(t.title?.toLowerCase().includes(qq) || t.notes?.toLowerCase().includes(qq))) return false;
+        }
+        return true;
+      })
+      .sort((a,b) => (a.order ?? 0) - (b.order ?? 0));
+  }
+
+  function render() {
+    const tasks = filtered();
+    listEl.innerHTML = '';
+    if (!tasks.length) {
+      listEl.append(el('div', {class:'empty'}, 'No tasks yet — add one above.'));
+      counterEl.textContent = '';
+      return;
+    }
+
+    let open = 0;
+    for (const t of tasks) {
+      if (!t.done) open++;
+      const card = el('div', {class:'card' + (t.done ? ' done' : ''), draggable:true, 'data-id':t.id}, [
+        el('div', {class:'drag-handle', title:'Drag to reorder', 'aria-hidden':'true'}, '⠿'),
+        el('div', {}, [
+          el('h3', {class:'title'}, t.title || 'Untitled'),
+          el('div', {class:'meta'}, [
+            t.prio === 'high' ? span('High priority', 'prio-high') :
+            t.prio === 'med'  ? span('Medium priority', 'prio-med') :
+                                span('Low priority', 'prio-low'),
+            t.due ? ` • Due ${fmtDate(t.due)}` : ''
+          ]),
+          t.notes ? el('div', {class:'notes'}, t.notes) : null,
+          el('div', {class:'tags'}, [
+            t.done ? tag('Done ✅') : tag('Open 🟢'),
+            t.due && t.due < todayISO() && !t.done ? tag('Overdue 🔔') : null
+          ])
+        ]),
+        el('div', {class:'actions'}, [
+          btn('✔', 'Mark done/undo', () => toggleDone(t.id)),
+          btn('✎', 'Edit', () => editTask(t.id)),
+          btn('🗑', 'Delete', () => removeTask(t.id), 'danger')
+        ])
+      ]);
+
+      // Drag & drop ordering
+      card.addEventListener('dragstart', dragStart);
+      card.addEventListener('dragover', dragOver);
+      card.addEventListener('drop', dragDrop);
+      listEl.append(card);
+    }
+
+    const total = tasks.length;
+    counterEl.textContent = `${open} open • ${total} shown`;
+  }
+
+  // Element helpers
+  function el(tag, props={}, children=[]) {
+    const node = document.createElement(tag);
+    for (const [k,v] of Object.entries(props)) {
+      if (k === 'class') node.className = v;
+      else if (k === 'html') node.innerHTML = v;
+      else node.setAttribute(k, v);
+    }
+    (Array.isArray(children) ? children : [children]).forEach(ch => {
+      if (ch == null) return;
+      node.appendChild(typeof ch === 'string' ? document.createTextNode(ch) : ch);
+    });
+    return node;
+  }
+  const btn = (text, title, onClick, extraClass='') => {
+    const b = el('button', {class:`btn small ${extraClass}`, type:'button', title}, text);
+    b.addEventListener('click', onClick); return b;
+  };
+  const span = (text, cls) => el('span', {class:cls}, text);
+  const tag  = text => el('span', {class:'tag'}, text);
+
+  // CRUD
+  function addTask() {
+    const title = $('#tTitle').value.trim();
+    const notes = $('#tNotes').value.trim();
+    const prio  = $('#tPriority').value;
+    const due   = $('#tDue').value || '';
+
+    if (!title) { $('#tTitle').focus(); return; }
+
+    const maxOrder = state.tasks.reduce((m,t)=>Math.max(m, t.order ?? 0), 0);
+    state.tasks.push({ id: uid(), title, notes, prio, due, done:false, order:maxOrder+1 });
+    save(); clearForm(); render();
+  }
+  function toggleDone(id) {
+    const t = state.tasks.find(t=>t.id===id);
+    if (t) { t.done = !t.done; save(); render(); }
+  }
+  function editTask(id) {
+    const t = state.tasks.find(t=>t.id===id);
+    if (!t) return;
+    const title = prompt('Edit title:', t.title);
+    if (title == null) return;
+    const notes = prompt('Edit notes:', t.notes || '');
+    if (notes == null) return;
+    const prio = prompt('Priority (low|med|high):', t.prio) || t.prio;
+    const due  = prompt('Due date (YYYY-MM-DD):', t.due || '') || t.due;
+    Object.assign(t, { title:title.trim() || t.title, notes, prio:prio.trim(), due:due.trim() });
+    save(); render();
+  }
+  function removeTask(id) {
+    state.tasks = state.tasks.filter(t=>t.id!==id);
+    save(); render();
+  }
+  function clearDone() {
+    state.tasks = state.tasks.filter(t=>!t.done);
+    save(); render();
+  }
+  function resetAll() {
+    if (!confirm('This will remove ALL tasks. Continue?')) return;
+    state.tasks = []; save(); render();
+  }
+  function clearForm() {
+    $('#tTitle').value=''; $('#tNotes').value=''; $('#tPriority').value='med'; $('#tDue').value='';
+    $('#tTitle').focus();
+  }
+  function seedDemo() {
+    if (!state.tasks.length || confirm('Add demo tasks?')) {
+      const base = Date.now();
+      const demo = [
+        {title:'Plan sprint demo', notes:'Outline flow • assign speakers', prio:'high', due:isoOffset(2)},
+        {title:'Book QA session', notes:'Invite QA channel, prepare test cases', prio:'med', due:isoOffset(4)},
+        {title:'Refactor CSS', notes:'Tidy components and variables', prio:'low', due:''}
+      ];
+      let maxOrder = state.tasks.reduce((m,t)=>Math.max(m, t.order ?? 0), 0);
+      for (const d of demo) state.tasks.push({id:uid(), ...d, done:false, order: ++maxOrder});
+      save(); render();
+    }
+  }
+  function isoOffset(days){
+    const d = new Date(); d.setDate(d.getDate()+days);
+    return d.toISOString().slice(0,10);
+  }
+
+  // Filters
+  $('#q').addEventListener('input', e => { state.filter.q = e.target.value.trim(); render(); });
+  $('#fStatus').addEventListener('change', e => { state.filter.status = e.target.value; render(); });
+  $('#fPrio').addEventListener('change', e => { state.filter.prio = e.target.value; render(); });
+
+  // Add form events
+  $('#addBtn').addEventListener('click', addTask);
+  $('#clearForm').addEventListener('click', clearForm);
+  $('#seedDemo').addEventListener('click', seedDemo);
+  $('#exportBtn').addEventListener('click', exportTasks);
+  $('#clearDone').addEventListener('click', clearDone);
+  $('#resetAll').addEventListener('click', resetAll);
+
+  // Keyboard: Enter adds, Esc clears notes
+  $('#tTitle').addEventListener('keydown', e => { if (e.key==='Enter') addTask(); });
+  $('#tNotes').addEventListener('keydown', e => { if (e.key==='Escape') $('#tNotes').value=''; });
+
+  // Drag & drop ordering
+  let dragId = null;
+  function dragStart(e) {
+    dragId = e.currentTarget.getAttribute('data-id');
+    e.dataTransfer.effectAllowed = 'move';
+  }
+  function dragOver(e) { e.preventDefault(); }
+  function dragDrop(e) {
+    e.preventDefault();
+    const dropId = e.currentTarget.getAttribute('data-id');
+    if (!dragId || dragId === dropId) return;
+    const listOrder = filtered().map(t=>t.id);
+    const a = listOrder.indexOf(dragId);
+    const b = listOrder.indexOf(dropId);
+    // Reorder by swapping 'order' values of the two tasks in filtered view
+    const A = state.tasks.find(t=>t.id===dragId);
+    const B = state.tasks.find(t=>t.id===dropId);
+    if (!A || !B) return;
+    const tmp = A.order; A.order = B.order; B.order = tmp;
+    save(); render();
+  }
+
+  // Export to a downloadable file (JSON)
+  function exportTasks() {
+    const blob = new Blob([JSON.stringify(state.tasks, null, 2)], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'tasks-export.json';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+  }
+
+  // Init
+  load(); render();
+})();
+</script>
+</body>
+</html>
